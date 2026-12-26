@@ -119,7 +119,9 @@ describe("installed package", { timeout: 600000 }, () => {
       [["--root", inputRoot], /^Usage: calibration-explorer-mcp --input-root/],
       [["--output-root"], /^Usage: calibration-explorer-mcp --input-root/],
       [["--input-root", inputRoot], /^Configure at least one input root and one output root\.$/],
-      [["--input-root", join(work, "absent"), "--output-root", outputRoot], /\S/],
+      [["--input-root", ".", "--output-root", outputRoot], /^Configured roots must be absolute paths\.$/],
+      [["--input-root", inputRoot, "--output-root", "."], /^Configured roots must be absolute paths\.$/],
+      [["--input-root", join(work, "absent"), "--output-root", outputRoot], /^Configured roots must be existing directories\.$/],
     ];
     for (const [args, message] of failures) {
       const result = runCli(...args);
