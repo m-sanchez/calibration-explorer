@@ -2,7 +2,7 @@ import { McpServer, acceptedContent, inputRequired, inputResponse, type ServerCo
 import { z } from "zod";
 import { createHash, randomUUID } from "node:crypto";
 import { open, readFile, realpath, stat, mkdir, writeFile, readdir } from "node:fs/promises";
-import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseDataset, MAX_IMPORT_BYTES, type Dataset, type Split, type Strategy } from "../src/domain.ts";
 import { assessDataset, type DatasetAssessment } from "../src/assessment.ts";
@@ -69,9 +69,18 @@ function consent(ctx: ServerContext, key: string, message: string) {
 
 export async function createCalibrationServer(options: { inputRoots: string[]; outputRoots: string[] }) {
   if (!options.inputRoots.length || !options.outputRoots.length) throw new Error("Configure at least one input root and one output root.");
-  const inputRoots = await Promise.all(options.inputRoots.map(root => realpath(resolve(root))));
-  const outputRoots = await Promise.all(options.outputRoots.map(root => realpath(resolve(root))));
-  for (const root of [...inputRoots, ...outputRoots]) if (!(await stat(root)).isDirectory()) throw new Error("Configured roots must be existing directories.");
+  if (![...options.inputRoots, ...options.outputRoots].every(isAbsolute)) {
+    throw new Error("Configured roots must be absolute paths.");
+  }
+  const directory = async (root: string) => {
+    const path = await realpath(root).catch(() => null);
+    if (!path || !(await stat(path).catch(() => null))?.isDirectory()) {
+      throw new Error("Configured roots must be existing directories.");
+    }
+    return path;
+  };
+  const inputRoots = await Promise.all(options.inputRoots.map(directory));
+  const outputRoots = await Promise.all(options.outputRoots.map(directory));
   const server = new McpServer({ name: "calibration-explorer", version: appVersion });
   const runs = new Map<string, Run>();
   const seen = new Set<string>();
